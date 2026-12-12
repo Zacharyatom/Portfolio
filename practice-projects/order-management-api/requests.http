@@ -1,0 +1,24 @@
+@base = http://localhost:5080
+
+GET {{base}}/products
+
+###
+POST {{base}}/orders
+Content-Type: application/json
+
+{"productId":1,"quantity":2}
+
+###
+GET {{base}}/orders
+
+###
+POST {{base}}/orders
+Content-Type: application/json
+
+{"productId":1,"quantity":999}
+
+###
+POST {{base}}/orders
+Content-Type: application/json
+
+{"productId":1,"quantity":0}
