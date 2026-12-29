@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory Reporting Dashboard | Zachary Pennington</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+.report{padding-block:2rem 4rem}.report h1{font-size:clamp(2rem,6vw,4rem);margin:.35em 0}.sub{color:var(--muted);max-width:72ch}
+.controls{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:.75rem;align-items:end;margin:1.5rem 0}
+label{display:block;font-size:.82rem;font-weight:700;color:var(--muted)} input,select,button{font:inherit;padding:.6rem .7rem;border:1px solid var(--line);border-radius:.35rem;background:white;color:var(--ink);max-width:100%}input,select{display:block;width:100%;margin-top:.2rem}button{cursor:pointer;font-weight:700}button.primary{background:var(--accent);color:white;border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}.metric,.panel{background:white;border:1px solid var(--line);border-radius:.65rem;padding:1rem}.metric .value{font-weight:800;font-size:clamp(1.35rem,3vw,2rem);line-height:1.2;margin-top:.4rem;font-variant-numeric:tabular-nums}
+.panel{margin-top:1rem}.panel h2{font-size:1.4rem;margin:0 0 .8rem;letter-spacing:-.025em}.bars{display:grid;gap:.65rem}.bar-row{display:grid;grid-template-columns:minmax(90px,1fr) 3fr minmax(75px,auto);align-items:center;gap:.65rem;color:var(--muted);font-size:.9rem}.track{height:.75rem;background:#eeeaf4;border-radius:4px;overflow:hidden}.fill{height:100%;background:var(--accent);border-radius:4px}.money{text-align:right;font-variant-numeric:tabular-nums}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem;white-space:nowrap}th,td{padding:.65rem .55rem;border-bottom:1px solid var(--line);text-align:left}th{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}td.numeric,th.numeric{text-align:right;font-variant-numeric:tabular-nums}.status{font-weight:700;font-size:.8rem;color:#276748}.warning{color:#ab4515}.empty{padding:1rem;color:var(--muted)}.section-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}.section-head h2{margin:0}.section-head span{font-size:.85rem;color:var(--muted)}.note{font-size:.85rem;color:var(--muted);margin-top:.75rem}
+@media(max-width:750px){.controls{grid-template-columns:1fr 1fr}.controls label:first-child{grid-column:1/-1}.metrics{grid-template-columns:1fr 1fr}.bar-row{grid-template-columns:minmax(85px,1fr) 2fr auto}}@media(max-width:380px){.controls,.metrics{grid-template-columns:1fr}}
+</style>
+</head>
+<body><header class="site-header"><div class="wrap header-inner"><a class="wordmark" href="../../index.html" aria-label="Portfolio home">ZP<span>.</span></a><nav aria-label="Main navigation"><a href="../../index.html#work">All projects</a><a href="./inventory.sql">SQL source</a></nav></div></header>
+<main class="wrap report">
+<p class="eyebrow">Database development</p><h1>Inventory reporting dashboard.</h1>
+<p class="sub">Explore stock levels, product values, and replenishment needs. This browser-based demo uses the same fictional dataset as the accompanying SQLite reporting exercise; it does not connect to a live database.</p>
+<div class="controls" role="group" aria-label="Report filters">
+<label>Search products<input id="search" type="search" placeholder="Name or SKU"></label>
+<label>Category<select id="category"><option value="all">All categories</option></select></label>
+<label>Stock status<select id="status"><option value="all">All stock levels</option><option value="low">At or below reorder</option><option value="out">Out of stock</option><option value="healthy">Above reorder</option></select></label>
+<label>Sort by<select id="sort"><option value="sku">SKU</option><option value="value">Stock value (high to low)</option><option value="quantity">Quantity (low to high)</option><option value="shortfall">Reorder shortfall</option></select></label>
+<button id="reset">Reset</button>
+</div>
+<section class="metrics" aria-label="Filtered inventory totals" aria-live="polite">
+<div class="metric"><p>Total products</p><p class="value" id="count">—</p></div><div class="metric"><p>Units in stock</p><p class="value" id="units">—</p></div><div class="metric"><p>Inventory value</p><p class="value" id="value">—</p></div><div class="metric"><p>Reorder alerts</p><p class="value" id="alerts">—</p></div>
+</section>
+<section class="panel"><h2>Stock value by category</h2><div class="bars" id="bars"></div><p class="note">Stock value = quantity × unit price. Categories with zero matching value remain visible.</p></section>
+<section class="panel"><div class="section-head"><h2>Inventory detail</h2><span id="resultCount" aria-live="polite"></span><button class="primary" id="export">Export filtered CSV</button></div><div class="table-wrap"><table><thead><tr><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Category</th><th scope="col" class="numeric">Quantity</th><th scope="col" class="numeric">Reorder level</th><th scope="col" class="numeric">Unit price</th><th scope="col" class="numeric">Stock value</th><th scope="col">Status</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" class="empty" hidden>No products match the selected filters.</p><p class="note">An alert appears when quantity is at or below its reorder level.</p></section>
+</main><footer class="site-footer"><div class="wrap footer-inner"><a href="../../index.html#work">Back to portfolio</a><a href="https://github.com/Zacharyatom/Portfolio/tree/main/practice-projects/sql-inventory-reports">Project source</a></div></footer>
+<script>
+'use strict';
+const categories = [[1,"Accessories"],[2,"Displays"],[3,"Cables"],[4,"Networking"],[5,"Peripherals"],[6,"Storage"]];
+const products = [[1,1,"KEY-01","Keyboard",18,5,4999],[2,1,"DOCK-01","Docking station",1,4,8999],[3,2,"MON-01","Monitor",2,5,24999],[4,3,"USB-01","USB cable",42,10,1299],[5,2,"MON-02","Ultrawide monitor",5,3,34999],[6,1,"STAND-01","Monitor stand",9,3,3999],[7,3,"HDMI-01","HDMI cable",7,8,1499],[8,4,"SW-01","Network switch",12,4,5999],[9,4,"RT-01","Wireless router",3,3,8999],[10,5,"MOUSE-01","Wireless mouse",24,8,2999],[11,5,"CAM-01","Webcam",0,4,4999],[12,5,"HSET-01","USB headset",14,5,3999],[13,3,"ETH-01","Ethernet cable",35,10,999],[14,1,"HUB-01","USB-C hub",6,5,4499]].map(([id,categoryId,sku,name,quantity,reorder,price])=>({id,categoryId,sku,name,quantity,reorder,price}));
+const categoryNames = new Map(categories), money = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const dollars = cents=>money.format(cents/100);
+const low=p=>p.quantity<=p.reorder, stockValue=p=>p.quantity*p.price, shortfall=p=>Math.max(0,p.reorder-p.quantity);
+const totals=rows=>rows.reduce((t,p)=>({count:t.count+1,units:t.units+p.quantity,value:t.value+stockValue(p),alerts:t.alerts+Number(low(p))}),{count:0,units:0,value:0,alerts:0});
+const byCategory=rows=>categories.map(([id,name])=>({name,value:rows.filter(p=>p.categoryId===id).reduce((sum,p)=>sum+stockValue(p),0)})).sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name));
+function filterRows({query='',category='all',status='all',sort='sku'}={}){
+ const q=query.trim().toLowerCase();
+ const filtered=products.filter(p=>(!q||(p.name+' '+p.sku).toLowerCase().includes(q))&&(category==='all'||p.categoryId===Number(category))&&(status==='all'||(status==='low'&&low(p))||(status==='out'&&p.quantity===0)||(status==='healthy'&&!low(p))));
+ const sorts={sku:(a,b)=>a.sku.localeCompare(b.sku),value:(a,b)=>stockValue(b)-stockValue(a),quantity:(a,b)=>a.quantity-b.quantity,shortfall:(a,b)=>shortfall(b)-shortfall(a)};
+ return filtered.sort((a,b)=>sorts[sort](a,b)||a.sku.localeCompare(b.sku));
+}
+const stateLabel=p=>p.quantity===0?'Out of stock':low(p)?'Reorder':'In stock';
+const csvCell=v=>'"'+String(v).replaceAll('"','""')+'"';
+function toCsv(rows){return [['SKU','Product','Category','Quantity','Reorder level','Unit price USD','Stock value USD','Status'],...rows.map(p=>[p.sku,p.name,categoryNames.get(p.categoryId),p.quantity,p.reorder,(p.price/100).toFixed(2),(stockValue(p)/100).toFixed(2),stateLabel(p)])].map(row=>row.map(csvCell).join(',')).join('\r\n');}
+const el=id=>document.getElementById(id);
+for(const [id,name] of categories){const option=document.createElement('option');option.value=id;option.textContent=name;el('category').append(option);}
+function render(){
+ const rows=filterRows({query:el('search').value,category:el('category').value,status:el('status').value,sort:el('sort').value}), t=totals(rows);
+ el('count').textContent=t.count;el('units').textContent=t.units;el('value').textContent=dollars(t.value);el('alerts').textContent=t.alerts;
+ el('resultCount').textContent=rows.length+' of '+products.length+' products';el('rows').replaceChildren();el('empty').hidden=rows.length!==0;el('export').disabled=rows.length===0;
+ for(const p of rows){const tr=document.createElement('tr');[p.sku,p.name,categoryNames.get(p.categoryId),p.quantity,p.reorder,dollars(p.price),dollars(stockValue(p)),stateLabel(p)].forEach((value,i)=>{const td=document.createElement('td');td.textContent=value;if(i>=3&&i<=6)td.className='numeric';if(i===7)td.className='status'+(low(p)?' warning':'');tr.append(td);});el('rows').append(tr);}
+ const buckets=byCategory(rows), max=Math.max(1,...buckets.map(b=>b.value));el('bars').replaceChildren();
+ for(const bucket of buckets){const row=document.createElement('div');row.className='bar-row';const name=document.createElement('span');name.textContent=bucket.name;const track=document.createElement('div');track.className='track';track.setAttribute('aria-hidden','true');const fill=document.createElement('div');fill.className='fill';fill.style.width=(bucket.value/max*100)+'%';track.append(fill);const amount=document.createElement('span');amount.className='money';amount.textContent=dollars(bucket.value);row.append(name,track,amount);el('bars').append(row);}
+}
+for(const id of ['category','status','sort'])el(id).addEventListener('change',render);
+el('search').addEventListener('input',render);
+el('reset').addEventListener('click',()=>{el('search').value='';el('category').value='all';el('status').value='all';el('sort').value='sku';render();});
+el('export').addEventListener('click',()=>{const rows=filterRows({query:el('search').value,category:el('category').value,status:el('status').value,sort:el('sort').value});const url=URL.createObjectURL(new Blob([toCsv(rows)],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='inventory-report.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+render();
+</script>
+</body></html>
