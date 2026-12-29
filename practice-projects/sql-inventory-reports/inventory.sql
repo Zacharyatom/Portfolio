@@ -8,12 +8,28 @@ CREATE TABLE products(
   reorder_level INTEGER NOT NULL CHECK(reorder_level >= 0),
   price_cents INTEGER NOT NULL CHECK(price_cents >= 0)
 );
-INSERT INTO categories VALUES (1,'Accessories'),(2,'Displays'),(3,'Cables');
+INSERT INTO categories VALUES
+(1,'Accessories'),
+(2,'Displays'),
+(3,'Cables'),
+(4,'Networking'),
+(5,'Peripherals'),
+(6,'Storage');
 INSERT INTO products VALUES
 (1,1,'KEY-01','Keyboard',18,5,4999),
 (2,1,'DOCK-01','Docking station',1,4,8999),
 (3,2,'MON-01','Monitor',2,5,24999),
-(4,3,'USB-01','USB cable',42,10,1299);
+(4,3,'USB-01','USB cable',42,10,1299),
+(5,2,'MON-02','Ultrawide monitor',5,3,34999),
+(6,1,'STAND-01','Monitor stand',9,3,3999),
+(7,3,'HDMI-01','HDMI cable',7,8,1499),
+(8,4,'SW-01','Network switch',12,4,5999),
+(9,4,'RT-01','Wireless router',3,3,8999),
+(10,5,'MOUSE-01','Wireless mouse',24,8,2999),
+(11,5,'CAM-01','Webcam',0,4,4999),
+(12,5,'HSET-01','USB headset',14,5,3999),
+(13,3,'ETH-01','Ethernet cable',35,10,999),
+(14,1,'HUB-01','USB-C hub',6,5,4499);
 CREATE INDEX idx_products_category ON products(category_id);
 
 -- Reorder queue.
